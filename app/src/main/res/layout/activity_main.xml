@@ -145,7 +145,7 @@
                 android:textColorHint="@color/faint"
                 android:textCursorDrawable="@null"
                 android:textSize="12sp"
-                android:hint="Yahan HTML paste karo"
+                android:hint="Paste your HTML here"
                 android:importantForAutofill="no" />
         </LinearLayout>
 

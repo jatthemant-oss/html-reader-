@@ -75,6 +75,10 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.clearBtn).setOnClickListener { clearEditor() }
         findViewById<View>(R.id.menuBtn).setOnClickListener { showMenu(it) }
 
+        if (FileSaver.needsLegacyPermission(this)) {
+            requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), REQ_STORAGE)
+        }
+
         handleIntent(intent)
         updateGutter()
         handler.postDelayed(highlightTask, 200)
@@ -111,7 +115,7 @@ class MainActivity : Activity() {
     private fun showPreview() {
         val code = editor.text?.toString().orEmpty()
         if (code.isBlank()) {
-            toast("Pehle code paste karo")
+            toast("Paste some code first")
             return
         }
         web.loadDataWithBaseURL(null, buildDoc(code), "text/html", "utf-8", null)
@@ -122,7 +126,7 @@ class MainActivity : Activity() {
         tabPreviewLine.visibility = View.VISIBLE
         tabCode.setTextColor(getColor(R.color.dim))
         tabPreview.setTextColor(getColor(R.color.text))
-        hint.text = "saved to history"
+        hint.text = getString(R.string.saved_to_history)
         store.add(code)
         prefs().edit().putString(KEY_LAST, code).apply()
     }
@@ -139,7 +143,6 @@ class MainActivity : Activity() {
         val popup = PopupMenu(this, anchor)
         popup.menu.add(0, MENU_HISTORY, 0, "History")
         popup.menu.add(0, MENU_EXPORT, 1, "Export .html")
-        popup.menu.add(0, MENU_CLEAR, 2, "Clear")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_HISTORY -> {
@@ -148,10 +151,6 @@ class MainActivity : Activity() {
                 }
                 MENU_EXPORT -> {
                     exportCurrent()
-                    true
-                }
-                MENU_CLEAR -> {
-                    clearEditor()
                     true
                 }
                 else -> false
@@ -163,13 +162,12 @@ class MainActivity : Activity() {
     private fun exportCurrent() {
         val code = editor.text?.toString().orEmpty()
         if (code.isBlank()) {
-            toast("Khali hai")
+            toast("Editor is empty")
             return
         }
-        val send = Intent(Intent.ACTION_SEND)
-        send.type = "text/html"
-        send.putExtra(Intent.EXTRA_TEXT, buildDoc(code))
-        startActivity(Intent.createChooser(send, "Export"))
+        FileSaver.askAndSave(this, buildDoc(code)) { name ->
+            toast("Saved: Download/" + name)
+        }
     }
 
     // ---------------------------------------------------------------- intent
@@ -224,6 +222,6 @@ class MainActivity : Activity() {
         private const val KEY_LAST = "last_code"
         private const val MENU_HISTORY = 1
         private const val MENU_EXPORT = 2
-        private const val MENU_CLEAR = 3
+        private const val REQ_STORAGE = 100
     }
 }

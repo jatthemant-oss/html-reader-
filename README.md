@@ -1,46 +1,53 @@
 # HTML Reader
 
-Paste karo, Preview tap karo. Bas.
+Paste it, tap Preview. That's it.
 
-Ek chhoti Android app jo HTML snippet ko turant chala deti hai — na save dialog, na file name, na console.
+A small Android app that runs an HTML snippet instantly — no save dialog, no file names, no console.
 
-## Kya karta hai
+## What it does
 
-- **Paste → Preview** — editor me HTML paste karo, upar `Preview` tab dabao, page turant render ho jata hai
-- **Auto history** — jo bhi page chala, apne aap history me chala jata hai (size, time ke saath)
-- **History** — kisi bhi row pe tap karo → `Play`, `Export`, `Delete`
-- **Clear** — ek tap me editor khali
-- **Share se open** — kisi bhi app se HTML text share karo, seedha is app me khulta hai
-- **Offline** — sab kuch device pe, koi account nahi
+- **Paste → Preview** — paste HTML in the editor, tap the `Preview` tab, the page renders immediately
+- **Automatic history** — every page you run is saved to history with its size and time
+- **History** — tap any row to reveal `Play`, `Export`, `Delete`
+- **Export** — asks only for a name, adds `.html` itself, and saves straight into your phone's `Download/` folder
+- **Clear** — one tap empties the editor
+- **Share to open** — share HTML text from any app and it opens here
+- **Offline** — everything stays on the device, no account, no network calls
 
 ## Design
 
-Monochrome, hairlines, ek accent (off-white). Koi gradient, koi glow, koi console.
+Monochrome, hairlines, one accent (off-white). No gradients, no glow, no console.
+
+## Export behaviour
+
+- Asks for a file name only. The `.html` extension is added automatically.
+- Saved to the phone's public `Download/` folder, the same place browser downloads appear.
+- Existing names are never overwritten: `page.html`, `page-2.html`, `page-3.html`.
+- Android 10+ needs no permission. Android 7–9 asks once for storage permission.
 
 ## Build
-
-APK khud banane ke liye:
 
 ```bash
 gradle assembleDebug
 ```
 
-APK yahan milega: `app/build/outputs/apk/debug/app-debug.apk`
+The APK lands at `app/build/outputs/apk/debug/app-debug.apk`.
 
-Ya GitHub Actions: har push pe **Actions → Build APK** chal jata hai, wahan se `html-reader-debug` artifact download kar lo.
+GitHub Actions also builds it on every push: **Actions → Build APK**, then download the `html-reader-debug` artifact.
 
 ## Structure
 
 ```
 app/src/main/java/com/hemant/htmlreader/
   MainActivity.kt     editor, preview, clear, menu
-  HistoryActivity.kt  history list + actions
-  HistoryStore.kt     chhota JSON store (filesDir/history.json)
-  Highlighter.kt      editor ke liye halka syntax colouring
+  HistoryActivity.kt  history list and its actions
+  HistoryStore.kt     small JSON store (filesDir/history.json)
+  FileSaver.kt        name dialog + save into Download/
+  Highlighter.kt      light syntax colouring for the editor
 ```
 
 ## Requirements
 
 - Android 7.0+ (API 24)
 - Build: JDK 17, Gradle 8.7, AGP 8.5.2
-- Koi third-party dependency nahi
+- No third-party dependencies

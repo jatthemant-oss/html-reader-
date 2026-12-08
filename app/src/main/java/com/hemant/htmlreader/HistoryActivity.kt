@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -39,7 +40,7 @@ class HistoryActivity : Activity() {
 
         if (items.isEmpty()) {
             val empty = TextView(this).apply {
-                text = "Abhi koi page nahi.\nCode paste karke Preview dabao."
+                text = "No pages yet.\nPaste code and tap Preview."
                 setTextColor(0xFF5A5F68.toInt())
                 textSize = 13f
                 gravity = Gravity.CENTER
@@ -121,7 +122,11 @@ class HistoryActivity : Activity() {
         }
 
         play.setOnClickListener { playEntry(entry) }
-        export.setOnClickListener { shareEntry(entry) }
+        export.setOnClickListener {
+            FileSaver.askAndSave(this, entry.code) { saved ->
+                Toast.makeText(this, "Saved: Download/" + saved, Toast.LENGTH_SHORT).show()
+            }
+        }
         delete.setOnClickListener {
             store.delete(entry.id)
             row.animate().alpha(0f).setDuration(140).withEndAction { render() }.start()
@@ -157,13 +162,6 @@ class HistoryActivity : Activity() {
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
         startActivity(intent)
         finish()
-    }
-
-    private fun shareEntry(entry: HistoryStore.Entry) {
-        val send = Intent(Intent.ACTION_SEND)
-        send.type = "text/html"
-        send.putExtra(Intent.EXTRA_TEXT, entry.code)
-        startActivity(Intent.createChooser(send, "Export"))
     }
 
     private fun whenText(at: Long): String {
