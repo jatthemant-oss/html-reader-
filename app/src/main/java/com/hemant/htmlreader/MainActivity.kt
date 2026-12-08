@@ -1,0 +1,229 @@
+package com.hemant.htmlreader
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.View
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.TextView
+import android.widget.Toast
+
+class MainActivity : Activity() {
+
+    private lateinit var editor: EditText
+    private lateinit var gutter: TextView
+    private lateinit var web: WebView
+    private lateinit var editorWrap: LinearLayout
+    private lateinit var tabCode: TextView
+    private lateinit var tabPreview: TextView
+    private lateinit var tabCodeLine: View
+    private lateinit var tabPreviewLine: View
+    private lateinit var hint: TextView
+    private lateinit var store: HistoryStore
+
+    private var showingPreview = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val highlightTask = Runnable { Highlighter.apply(editor) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        store = HistoryStore(this)
+
+        editor = findViewById(R.id.editor)
+        gutter = findViewById(R.id.gutter)
+        web = findViewById(R.id.web)
+        editorWrap = findViewById(R.id.editorWrap)
+        tabCode = findViewById(R.id.tabCode)
+        tabPreview = findViewById(R.id.tabPreview)
+        tabCodeLine = findViewById(R.id.tabCodeLine)
+        tabPreviewLine = findViewById(R.id.tabPreviewLine)
+        hint = findViewById(R.id.hint)
+
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.settings.useWideViewPort = true
+        web.settings.loadWithOverviewMode = true
+        web.settings.allowFileAccess = false
+        web.webViewClient = WebViewClient()
+        web.setBackgroundColor(0xFFFFFFFF.toInt())
+
+        editor.setText(prefs().getString(KEY_LAST, ""))
+        editor.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = updateGutter()
+            override fun afterTextChanged(s: Editable?) {
+                handler.removeCallbacks(highlightTask)
+                handler.postDelayed(highlightTask, 180)
+            }
+        })
+
+        editor.setOnScrollChangeListener { _, _, scrollY, _, _ -> gutter.scrollTo(0, scrollY) }
+
+        findViewById<View>(R.id.tabCodeWrap).setOnClickListener { showCode() }
+        findViewById<View>(R.id.tabPreviewWrap).setOnClickListener { showPreview() }
+        findViewById<View>(R.id.clearBtn).setOnClickListener { clearEditor() }
+        findViewById<View>(R.id.menuBtn).setOnClickListener { showMenu(it) }
+
+        handleIntent(intent)
+        updateGutter()
+        handler.postDelayed(highlightTask, 200)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        prefs().edit().putString(KEY_LAST, editor.text?.toString().orEmpty()).apply()
+    }
+
+    override fun onBackPressed() {
+        if (showingPreview) showCode() else super.onBackPressed()
+    }
+
+    // ---------------------------------------------------------------- tabs
+
+    private fun showCode() {
+        showingPreview = false
+        web.visibility = View.GONE
+        editorWrap.visibility = View.VISIBLE
+        tabPreviewLine.visibility = View.INVISIBLE
+        tabCodeLine.visibility = View.VISIBLE
+        tabPreview.setTextColor(getColor(R.color.dim))
+        tabCode.setTextColor(getColor(R.color.text))
+        hint.text = getString(R.string.hint)
+    }
+
+    private fun showPreview() {
+        val code = editor.text?.toString().orEmpty()
+        if (code.isBlank()) {
+            toast("Pehle code paste karo")
+            return
+        }
+        web.loadDataWithBaseURL(null, buildDoc(code), "text/html", "utf-8", null)
+        editorWrap.visibility = View.GONE
+        web.visibility = View.VISIBLE
+        showingPreview = true
+        tabCodeLine.visibility = View.INVISIBLE
+        tabPreviewLine.visibility = View.VISIBLE
+        tabCode.setTextColor(getColor(R.color.dim))
+        tabPreview.setTextColor(getColor(R.color.text))
+        hint.text = "saved to history"
+        store.add(code)
+        prefs().edit().putString(KEY_LAST, code).apply()
+    }
+
+    private fun clearEditor() {
+        editor.setText("")
+        showCode()
+        toast("Cleared")
+    }
+
+    // ---------------------------------------------------------------- menu
+
+    private fun showMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(0, MENU_HISTORY, 0, "History")
+        popup.menu.add(0, MENU_EXPORT, 1, "Export .html")
+        popup.menu.add(0, MENU_CLEAR, 2, "Clear")
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                MENU_HISTORY -> {
+                    startActivity(Intent(this, HistoryActivity::class.java))
+                    true
+                }
+                MENU_EXPORT -> {
+                    exportCurrent()
+                    true
+                }
+                MENU_CLEAR -> {
+                    clearEditor()
+                    true
+                }
+                else -> false
+            }
+        }
+        popup.show()
+    }
+
+    private fun exportCurrent() {
+        val code = editor.text?.toString().orEmpty()
+        if (code.isBlank()) {
+            toast("Khali hai")
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND)
+        send.type = "text/html"
+        send.putExtra(Intent.EXTRA_TEXT, buildDoc(code))
+        startActivity(Intent.createChooser(send, "Export"))
+    }
+
+    // ---------------------------------------------------------------- intent
+
+    private fun handleIntent(incoming: Intent?) {
+        val intent = incoming ?: return
+        if (intent.action == Intent.ACTION_SEND) {
+            val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
+            if (!shared.isNullOrBlank()) {
+                editor.setText(shared)
+                showPreview()
+            }
+            return
+        }
+        val code = intent.getStringExtra(EXTRA_CODE)
+        if (!code.isNullOrBlank()) {
+            editor.setText(code)
+            showPreview()
+        }
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private fun buildDoc(code: String): String {
+        val lower = code.lowercase()
+        if (lower.contains("<html") || lower.contains("<!doctype")) return code
+        return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
+            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+            "</head><body>" + code + "</body></html>"
+    }
+
+    private fun updateGutter() {
+        val text = editor.text?.toString().orEmpty()
+        var lines = 1
+        for (ch in text) if (ch == '\n') lines++
+        val sb = StringBuilder()
+        for (i in 1..lines) {
+            if (i > 1) sb.append('\n')
+            sb.append(i)
+        }
+        gutter.text = sb.toString()
+    }
+
+    private fun prefs() = getSharedPreferences("htmlreader", Context.MODE_PRIVATE)
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    companion object {
+        const val EXTRA_CODE = "extra_code"
+        private const val KEY_LAST = "last_code"
+        private const val MENU_HISTORY = 1
+        private const val MENU_EXPORT = 2
+        private const val MENU_CLEAR = 3
+    }
+}

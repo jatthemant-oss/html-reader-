@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FF08090A</color>
+    <color name="panel">#FF0C0D0F</color>
+    <color name="editor_bg">#FF0A0B0D</color>
+    <color name="line">#FF1B1D21</color>
+    <color name="line2">#FF26292E</color>
+    <color name="text">#FFF1F2F4</color>
+    <color name="muted">#FF8A8F98</color>
+    <color name="dim">#FF5A5F68</color>
+    <color name="faint">#FF3F444B</color>
+    <color name="accent">#FFE9EAEC</color>
+    <color name="red">#FFE5484D</color>
+    <color name="green">#FF3DDC97</color>
+</resources>
