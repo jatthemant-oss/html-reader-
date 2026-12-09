@@ -61,10 +61,8 @@ class MainActivity : Activity() {
         // Smooth, momentum-driven scrolling in the code block.
         editor.isVerticalScrollBarEnabled = true
         editor.isHorizontalScrollBarEnabled = false
-        editor.setSmoothScrollingEnabled(true)
         editor.overScrollMode = View.OVER_SCROLL_ALWAYS
         editor.isVerticalFadingEdgeEnabled = true
-        editor.setVerticalFadingEdgeLength(24)
 
         editor.setText(prefs().getString(KEY_LAST, ""))
         editor.addTextChangedListener(object : TextWatcher {
