@@ -40,7 +40,7 @@ class HistoryActivity : Activity() {
 
         if (items.isEmpty()) {
             val empty = TextView(this).apply {
-                text = "No pages yet.\nPaste code and tap Preview."
+                text = "No pages yet.\nPaste code and tap Run."
                 setTextColor(0xFF5A5F68.toInt())
                 textSize = 13f
                 gravity = Gravity.CENTER
@@ -107,7 +107,7 @@ class HistoryActivity : Activity() {
             setBackgroundColor(0xFF0A0B0D.toInt())
         }
 
-        val play = action("Play", 0xFFE9EAEC.toInt())
+        val play = action("Run", 0xFFE9EAEC.toInt())
         val export = action("Export", 0xFFB9BEC6.toInt())
         val delete = action("Delete", 0xFFB9BEC6.toInt())
 

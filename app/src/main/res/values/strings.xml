@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">HTML Reader</string>
     <string name="code">Code</string>
-    <string name="preview">Preview</string>
+    <string name="preview">Run</string>
     <string name="clear">Clear</string>
     <string name="hint">long-press = paste</string>
     <string name="history">History</string>

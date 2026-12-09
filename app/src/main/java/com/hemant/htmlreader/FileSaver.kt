@@ -36,10 +36,9 @@ object FileSaver {
         val density = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
 
+        val suggested = suggestedName(code)
         val input = EditText(activity).apply {
-            setText(suggestedName(code))
-            setSelection(text.length)
-            hint = "page"
+            hint = suggested
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setTextColor(0xFFF1F2F4.toInt())
@@ -66,7 +65,9 @@ object FileSaver {
             .setTitle("Save as")
             .setView(row)
             .setPositiveButton("Save") { _, _ ->
-                val name = save(activity, code, input.text.toString())
+                val typed = input.text.toString().trim()
+                val chosen = if (typed.isEmpty()) suggested else typed
+                val name = save(activity, code, chosen)
                 if (name != null) onSaved(name)
                 else Toast.makeText(activity, "Could not save. Check storage permission.", Toast.LENGTH_LONG).show()
             }

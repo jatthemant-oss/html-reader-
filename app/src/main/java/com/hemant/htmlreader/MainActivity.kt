@@ -58,6 +58,14 @@ class MainActivity : Activity() {
         web.webViewClient = WebViewClient()
         web.setBackgroundColor(0xFFFFFFFF.toInt())
 
+        // Smooth, momentum-driven scrolling in the code block.
+        editor.isVerticalScrollBarEnabled = true
+        editor.isHorizontalScrollBarEnabled = false
+        editor.setSmoothScrollingEnabled(true)
+        editor.overScrollMode = View.OVER_SCROLL_ALWAYS
+        editor.isVerticalFadingEdgeEnabled = true
+        editor.setVerticalFadingEdgeLength(24)
+
         editor.setText(prefs().getString(KEY_LAST, ""))
         editor.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
