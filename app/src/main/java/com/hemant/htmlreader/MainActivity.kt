@@ -3,6 +3,7 @@ package com.hemant.htmlreader
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -159,6 +160,7 @@ class MainActivity : Activity() {
         val popup = PopupMenu(this, anchor)
         popup.menu.add(0, MENU_HISTORY, 0, "History")
         popup.menu.add(0, MENU_EXPORT, 1, "Export .html")
+        popup.menu.add(0, MENU_CHROME, 2, "Open in Chrome")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_HISTORY -> {
@@ -169,10 +171,41 @@ class MainActivity : Activity() {
                     exportCurrent()
                     true
                 }
+                MENU_CHROME -> {
+                    openInChrome()
+                    true
+                }
                 else -> false
             }
         }
         popup.show()
+    }
+
+    private fun openInChrome() {
+        val code = editor.text?.toString().orEmpty()
+        if (code.isBlank()) {
+            toast("Editor is empty")
+            return
+        }
+        val port = try {
+            LocalServer.serve(buildDoc(code))
+        } catch (e: Exception) {
+            toast("Could not start local server")
+            return
+        }
+        val url = "http://127.0.0.1:" + port + "/"
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        view.setPackage("com.android.chrome")
+        try {
+            startActivity(view)
+        } catch (e: Exception) {
+            val chooser = Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Open in")
+            try {
+                startActivity(chooser)
+            } catch (e2: Exception) {
+                toast("No browser found")
+            }
+        }
     }
 
     private fun exportCurrent() {
@@ -239,6 +272,7 @@ class MainActivity : Activity() {
         private const val KEY_LAST = "last_code"
         private const val MENU_HISTORY = 1
         private const val MENU_EXPORT = 2
+        private const val MENU_CHROME = 3
         private const val REQ_STORAGE = 100
     }
 }
