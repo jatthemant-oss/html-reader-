@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var store: HistoryStore
 
     private var showingPreview = false
+    private var fixing = false
     private val handler = Handler(Looper.getMainLooper())
     private val highlightTask = Runnable { Highlighter.apply(editor) }
 
@@ -80,6 +81,7 @@ class MainActivity : Activity() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = updateGutter()
             override fun afterTextChanged(s: Editable?) {
+                autoFix(s)
                 handler.removeCallbacks(highlightTask)
                 handler.postDelayed(highlightTask, 180)
             }
@@ -239,6 +241,30 @@ class MainActivity : Activity() {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    private fun hasCopyProblems(s: String): Boolean {
+        for (c in s) {
+            if (c == '\u00A0' || c == '\u200B' || c == '\u200E' || c == '\u200F' ||
+                c == '\uFEFF' || c == '\u2060' || c in '\u202A'..'\u202E' ||
+                c in '\u2066'..'\u2069' || c == '\u2018' || c == '\u2019' ||
+                c == '\u201C' || c == '\u201D' || c == '\u2028' || c == '\u2029') return true
+        }
+        return s.trimStart().startsWith("```")
+    }
+
+    private fun autoFix(s: Editable?) {
+        if (fixing || s == null) return
+        val raw = s.toString()
+        if (!hasCopyProblems(raw)) return
+        val fixed = sanitize(raw)
+        if (fixed == raw) return
+        fixing = true
+        val cursor = editor.selectionStart.coerceAtLeast(0)
+        editor.setText(fixed)
+        editor.setSelection(cursor.coerceIn(0, fixed.length))
+        fixing = false
+        toast("Code auto-fixed")
+    }
 
     private fun buildDoc(code: String): String {
         val clean = sanitize(code)
