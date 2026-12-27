@@ -301,7 +301,85 @@ class MainActivity : Activity() {
             if (out.endsWith("```")) out = out.substring(0, out.length - 3)
             out = out.trim()
         }
+        if (out.count { it == '\n' } <= 2 && out.length > 300 && out.contains('<')) {
+            out = reflow(out)
+        }
         return out
+    }
+
+    private val CODE_START = Regex(
+        "(?:\\b(?:const|let|var|function|return|if|for|while|switch|try|class|document|window|addEventListener)\\b" +
+            "|\\b[A-Za-z_$][\\w$]*\\s*(?:\\.|\\(|=))"
+    )
+
+    /**
+     * Chat copy can lose its line breaks. One-line code breaks on `//` comments
+     * ("Unexpected end of input"), so put the breaks back.
+     */
+    private fun reflow(html: String): String {
+        var out = html.replace("><", ">\n<")
+        out = Regex("(?is)(<script[^>]*>)(.*?)(</script>)").replace(out) { m ->
+            m.groupValues[1] + reflowJs(m.groupValues[2]) + m.groupValues[3]
+        }
+        out = Regex("(?is)(<style[^>]*>)(.*?)(</style>)").replace(out) { m ->
+            m.groupValues[1] + reflowCss(m.groupValues[2]) + m.groupValues[3]
+        }
+        return out
+    }
+
+    private fun reflowCss(css: String): String {
+        val sb = StringBuilder(css.length + 64)
+        for (c in css) {
+            sb.append(c)
+            if (c == '}' || c == ';') sb.append('\n')
+        }
+        return sb.toString()
+    }
+
+    private fun reflowJs(js: String): String {
+        val sb = StringBuilder(js.length + 128)
+        var i = 0
+        var quote = '\u0000'
+        val n = js.length
+        while (i < n) {
+            val c = js[i]
+            if (quote != '\u0000') {
+                sb.append(c)
+                if (c == '\\' && i + 1 < n) {
+                    sb.append(js[i + 1])
+                    i += 2
+                    continue
+                }
+                if (c == quote) quote = '\u0000'
+                i++
+                continue
+            }
+            if (c == '\'' || c == '"' || c == '`') {
+                quote = c
+                sb.append(c)
+                i++
+                continue
+            }
+            if (c == '/' && i + 1 < n && js[i + 1] == '/') {
+                val m = CODE_START.find(js, i + 2)
+                val j = m?.range?.first ?: n
+                sb.append(js, i, j)
+                sb.append('\n')
+                i = j
+                continue
+            }
+            if (c == '/' && i + 1 < n && js[i + 1] == '*') {
+                val e = js.indexOf("*/", i + 2)
+                val j = if (e < 0) n else e + 2
+                sb.append(js, i, j)
+                i = j
+                continue
+            }
+            sb.append(c)
+            if (c == ';' || c == '{' || c == '}') sb.append('\n')
+            i++
+        }
+        return sb.toString()
     }
 
     private fun injectErrorBanner(doc: String): String {
