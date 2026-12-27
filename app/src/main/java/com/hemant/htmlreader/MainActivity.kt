@@ -9,6 +9,9 @@ import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.util.Log
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
@@ -55,7 +58,14 @@ class MainActivity : Activity() {
         web.settings.useWideViewPort = true
         web.settings.loadWithOverviewMode = true
         web.settings.allowFileAccess = false
+        web.settings.mediaPlaybackRequiresUserGesture = false
         web.webViewClient = WebViewClient()
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(msg: ConsoleMessage): Boolean {
+                Log.d("HTMLReader", msg.message() + " (" + msg.sourceId() + ":" + msg.lineNumber() + ")")
+                return true
+            }
+        }
         web.setBackgroundColor(0xFFFFFFFF.toInt())
 
         // Smooth, momentum-driven scrolling in the code block.
@@ -124,7 +134,7 @@ class MainActivity : Activity() {
             toast("Paste some code first")
             return
         }
-        web.loadDataWithBaseURL(null, buildDoc(code), "text/html", "utf-8", null)
+        web.loadDataWithBaseURL(BASE_URL, buildDoc(code), "text/html", "utf-8", null)
         editorWrap.visibility = View.GONE
         web.visibility = View.VISIBLE
         showingPreview = true
@@ -225,6 +235,7 @@ class MainActivity : Activity() {
 
     companion object {
         const val EXTRA_CODE = "extra_code"
+        private const val BASE_URL = "https://htmlreader.local/"
         private const val KEY_LAST = "last_code"
         private const val MENU_HISTORY = 1
         private const val MENU_EXPORT = 2
