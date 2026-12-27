@@ -307,10 +307,22 @@ class MainActivity : Activity() {
         return out
     }
 
-    private val CODE_START = Regex(
-        "(?:\\b(?:const|let|var|function|return|if|for|while|switch|try|class|document|window|addEventListener)\\b" +
-            "|\\b[A-Za-z_$][\\w$]*\\s*(?:\\.|\\(|=))"
+    private val CODE_STRONG = Regex(
+        "(?<=[\\s;})\\]])" +
+            "(?:(?:const|let|var|function|return|if|for|while|switch|try|class|throw|new|do|document|window|addEventListener|setTimeout|setInterval|requestAnimationFrame|async|await)\\b" +
+            "|[A-Za-z_$][\\w$]*\\.[A-Za-z_$][\\w$]*" +
+            "|[A-Za-z_$][\\w$]*\\s*=[^=]" +
+            "|\\[)"
     )
+
+    private val CODE_WEAK = Regex("(?<=[\\s;})\\]])[A-Za-z_$][\\w$]*\\(")
+
+    private fun findCodeStart(js: String, from: Int): Int {
+        val strong = CODE_STRONG.find(js, from)
+        if (strong != null) return strong.range.first
+        val weak = CODE_WEAK.find(js, from)
+        return weak?.range?.first ?: js.length
+    }
 
     /**
      * Chat copy can lose its line breaks. One-line code breaks on `//` comments
@@ -361,8 +373,7 @@ class MainActivity : Activity() {
                 continue
             }
             if (c == '/' && i + 1 < n && js[i + 1] == '/') {
-                val m = CODE_START.find(js, i + 2)
-                val j = m?.range?.first ?: n
+                val j = findCodeStart(js, i + 2)
                 sb.append(js, i, j)
                 sb.append('\n')
                 i = j
