@@ -36,6 +36,11 @@ class MainActivity : Activity() {
 
     private var showingPreview = false
     private var fixing = false
+    private var pendingFallback: String? = null
+    private var goodDoc: String? = null
+    private var goodDocFor: String? = null
+    private var reflowedEditor: String? = null
+    private var reflowSource: String? = null
     private val handler = Handler(Looper.getMainLooper())
     private val highlightTask = Runnable { Highlighter.apply(editor) }
 
@@ -61,7 +66,22 @@ class MainActivity : Activity() {
         web.settings.loadWithOverviewMode = true
         web.settings.allowFileAccess = false
         web.settings.mediaPlaybackRequiresUserGesture = false
-        web.webViewClient = WebViewClient()
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                val fb = pendingFallback ?: return
+                pendingFallback = null
+                view?.evaluateJavascript(
+                    "(function(){return document.querySelector('[data-hre-error]')?'ERR':'OK'})()"
+                ) { res ->
+                    if (res != null && res.contains("ERR")) {
+                        goodDoc = fb
+                        web.loadDataWithBaseURL(BASE_URL, fb, "text/html", "utf-8", null)
+                        toast("Reflow hataya, original code chalaya")
+                    }
+                }
+            }
+        }
         web.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(msg: ConsoleMessage): Boolean {
                 Log.d("HTMLReader", msg.message() + " (" + msg.sourceId() + ":" + msg.lineNumber() + ")")
@@ -137,7 +157,13 @@ class MainActivity : Activity() {
             toast("Paste some code first")
             return
         }
-        web.loadDataWithBaseURL(BASE_URL, buildDoc(code), "text/html", "utf-8", null)
+        val docA = buildDoc(code, true)
+        val fallbackSource = if (reflowedEditor == code) reflowSource else code
+        val docB = buildDoc(fallbackSource ?: code, false)
+        pendingFallback = if (docA != docB) docB else null
+        goodDoc = docA
+        goodDocFor = code
+        web.loadDataWithBaseURL(BASE_URL, docA, "text/html", "utf-8", null)
         editorWrap.visibility = View.GONE
         web.visibility = View.VISIBLE
         showingPreview = true
@@ -190,7 +216,9 @@ class MainActivity : Activity() {
             return
         }
         val port = try {
-            LocalServer.serve(buildDoc(code))
+            val code2 = editor.text?.toString().orEmpty()
+            val doc = if (goodDoc != null && goodDocFor == code2) goodDoc!! else buildDoc(code, true)
+            LocalServer.serve(doc)
         } catch (e: Exception) {
             toast("Could not start local server")
             return
@@ -256,18 +284,27 @@ class MainActivity : Activity() {
         if (fixing || s == null) return
         val raw = s.toString()
         if (!hasCopyProblems(raw)) return
-        val fixed = sanitize(raw)
+        val cleaned = cleanChars(raw)
+        val fixed = if (shouldReflow(cleaned)) reflow(cleaned) else cleaned
         if (fixed == raw) return
         fixing = true
         val cursor = editor.selectionStart.coerceAtLeast(0)
         editor.setText(fixed)
         editor.setSelection(cursor.coerceIn(0, fixed.length))
         fixing = false
+        if (fixed != cleaned) {
+            reflowedEditor = fixed
+            reflowSource = cleaned
+        } else {
+            reflowedEditor = null
+            reflowSource = null
+        }
         toast("Code auto-fixed")
     }
 
-    private fun buildDoc(code: String): String {
-        val clean = sanitize(code)
+    private fun buildDoc(code: String, allowReflow: Boolean = true): String {
+        var clean = cleanChars(code)
+        if (allowReflow && shouldReflow(clean)) clean = reflow(clean)
         val lower = clean.lowercase()
         if (lower.contains("<html") || lower.contains("<!doctype")) return injectErrorBanner(clean)
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
@@ -276,11 +313,19 @@ class MainActivity : Activity() {
             "</head><body>" + clean + "</body></html>"
     }
 
+    private fun shouldReflow(s: String): Boolean =
+        s.count { it == '\n' } <= 2 && s.length > 300 && s.contains('<')
+
     /**
      * Copy from a chat page can carry invisible characters, non-breaking spaces,
      * curly quotes and markdown fences. They look identical but break the script.
      */
     private fun sanitize(raw: String): String {
+        val out = cleanChars(raw)
+        return if (shouldReflow(out)) reflow(out) else out
+    }
+
+    private fun cleanChars(raw: String): String {
         val sb = StringBuilder(raw.length)
         for (c in raw) {
             when {
@@ -300,9 +345,6 @@ class MainActivity : Activity() {
             out = out.substringAfter('\n')
             if (out.endsWith("```")) out = out.substring(0, out.length - 3)
             out = out.trim()
-        }
-        if (out.count { it == '\n' } <= 2 && out.length > 300 && out.contains('<')) {
-            out = reflow(out)
         }
         return out
     }
@@ -433,6 +475,7 @@ class MainActivity : Activity() {
             "d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483647;background:#c00;" +
             "color:#fff;font:13px monospace;padding:8px;white-space:pre-wrap';" +
             "d.textContent='JS error: '+e.message+' (line '+e.lineno+')';" +
+            "d.setAttribute('data-hre-error','1');" +
             "d.onclick=function(){d.remove()};" +
             "(document.body||document.documentElement).appendChild(d);" +
             "},true);</script>"
