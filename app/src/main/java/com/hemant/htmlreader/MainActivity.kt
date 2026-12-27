@@ -241,11 +241,55 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- helpers
 
     private fun buildDoc(code: String): String {
-        val lower = code.lowercase()
-        if (lower.contains("<html") || lower.contains("<!doctype")) return code
+        val clean = sanitize(code)
+        val lower = clean.lowercase()
+        if (lower.contains("<html") || lower.contains("<!doctype")) return injectErrorBanner(clean)
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-            "</head><body>" + code + "</body></html>"
+            ERROR_SCRIPT +
+            "</head><body>" + clean + "</body></html>"
+    }
+
+    /**
+     * Copy from a chat page can carry invisible characters, non-breaking spaces,
+     * curly quotes and markdown fences. They look identical but break the script.
+     */
+    private fun sanitize(raw: String): String {
+        val sb = StringBuilder(raw.length)
+        for (c in raw) {
+            when {
+                c == '\u00A0' -> sb.append(' ')
+                c == '\u200B' || c == '\u200E' || c == '\u200F' ||
+                    c == '\uFEFF' || c == '\u2060' -> { /* drop */ }
+                c in '\u202A'..'\u202E' || c in '\u2066'..'\u2069' -> { /* drop */ }
+                c == '\u2018' || c == '\u2019' -> sb.append('\'')
+                c == '\u201C' || c == '\u201D' -> sb.append('"')
+                c == '\u2028' || c == '\u2029' -> sb.append('\n')
+                else -> sb.append(c)
+            }
+        }
+        var out = sb.toString()
+        out = out.trim()
+        if (out.startsWith("```")) {
+            out = out.substringAfter('\n')
+            if (out.endsWith("```")) out = out.substring(0, out.length - 3)
+            out = out.trim()
+        }
+        return out
+    }
+
+    private fun injectErrorBanner(doc: String): String {
+        val head = Regex("(?i)<head[^>]*>").find(doc)
+        if (head != null) {
+            val at = head.range.last + 1
+            return doc.substring(0, at) + ERROR_SCRIPT + doc.substring(at)
+        }
+        val body = Regex("(?i)<body[^>]*>").find(doc)
+        if (body != null) {
+            val at = body.range.last + 1
+            return doc.substring(0, at) + ERROR_SCRIPT + doc.substring(at)
+        }
+        return ERROR_SCRIPT + doc
     }
 
     private fun updateGutter() {
@@ -269,6 +313,14 @@ class MainActivity : Activity() {
     companion object {
         const val EXTRA_CODE = "extra_code"
         private const val BASE_URL = "https://htmlreader.local/"
+        private const val ERROR_SCRIPT = "<script>window.addEventListener('error',function(e){" +
+            "var d=document.createElement('div');" +
+            "d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483647;background:#c00;" +
+            "color:#fff;font:13px monospace;padding:8px;white-space:pre-wrap';" +
+            "d.textContent='JS error: '+e.message+' (line '+e.lineno+')';" +
+            "d.onclick=function(){d.remove()};" +
+            "(document.body||document.documentElement).appendChild(d);" +
+            "},true);</script>"
         private const val KEY_LAST = "last_code"
         private const val MENU_HISTORY = 1
         private const val MENU_EXPORT = 2
